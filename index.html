@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>연금 환급액 30초 계산기</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: 한 장짜리 원천징수영수증처럼 입력 → 결과를 위에서 아래로 */
+:root{
+  --bg:#f5f6f8; --card:#ffffff; --ink:#1b2333; --muted:#5d6678; --line:#dfe3ea;
+  --accent:#2c5fd6; --accent-soft:#e6edfb; --gold:#b7861a; --warn:#b4472b; --warn-soft:#fbece7;
+  --sans:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#12151c; --card:#1b202a; --ink:#e8ebf2; --muted:#9aa3b5; --line:#2c3341;
+  --accent:#7aa2ff; --accent-soft:#1f2b47; --gold:#e0b44c; --warn:#f08a6c; --warn-soft:#3a2420; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12151c; --card:#1b202a; --ink:#e8ebf2; --muted:#9aa3b5; --line:#2c3341;
+  --accent:#7aa2ff; --accent-soft:#1f2b47; --gold:#e0b44c; --warn:#f08a6c; --warn-soft:#3a2420; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 40px}
+.wrap{max-width:520px;margin:0 auto;display:grid;gap:16px}
+h1{font-size:1.45rem;line-height:1.3;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:4px 0 0;font-size:.92rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:16px}
+.label{font-size:.78rem;letter-spacing:.06em;color:var(--muted);font-weight:500}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{font:inherit;padding:10px 8px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;line-height:1.35}
+.seg button small{display:block;color:var(--muted);font-size:.78rem}
+.seg button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.field{display:grid;gap:6px}
+.field label{font-weight:500}
+.field .hint{font-size:.8rem;color:var(--muted)}
+.inp{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg)}
+.inp:focus-within{border-color:var(--accent)}
+.inp input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:500 1.05rem var(--mono);padding:11px 0;outline:none}
+.inp span{color:var(--muted);font-size:.9rem}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.result{background:var(--ink);color:var(--card);border-radius:14px;padding:20px;display:grid;gap:14px}
+.result .big{font:600 2.1rem/1.1 var(--mono);font-variant-numeric:tabular-nums}
+.result .cap{font-size:.85rem;opacity:.75}
+.bar{height:12px;border-radius:6px;background:color-mix(in srgb,var(--card) 22%,transparent);overflow:hidden;display:flex}
+.bar i{display:block;height:100%;background:var(--gold);transition:width .3s}
+.barlbl{display:flex;justify-content:space-between;font:500 .8rem var(--mono);opacity:.8}
+.rows{display:grid;gap:8px}
+.row{display:flex;justify-content:space-between;gap:12px;font-size:.92rem}
+.row b{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.note{border-radius:10px;padding:12px 14px;font-size:.88rem;background:var(--accent-soft)}
+.note.warn{background:var(--warn-soft);color:var(--ink)}
+.note.warn strong{color:var(--warn)}
+.foot{color:var(--muted);font-size:.8rem}
+.foot a{color:var(--accent)}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>연금저축·IRP 넣으면 얼마 돌려받나</h1>
+    <p class="sub">숫자 3개만 넣으면 올해 예상 환급액과 남은 한도가 나와요. 아래는 예시 숫자예요.</p>
+  </header>
+
+  <section class="card" aria-label="입력">
+    <div class="field">
+      <span class="label">① 내 총급여 (연봉에서 비과세 수당 뺀 금액)</span>
+      <div class="seg" role="group" aria-label="총급여 구간">
+        <button type="button" id="low" aria-pressed="false">5,500만 원 이하<small>공제율 16.5%</small></button>
+        <button type="button" id="high" aria-pressed="true">5,500만 원 초과<small>공제율 13.2%</small></button>
+      </div>
+      <span class="hint">작년 근로소득 원천징수영수증의 '총급여' 칸에서 확인돼요.</span>
+    </div>
+    <div class="field">
+      <label for="sav">② 올해 연금저축에 넣은 돈</label>
+      <div class="inp"><input id="sav" type="number" inputmode="numeric" min="0" step="10" value="300"><span>만 원</span></div>
+    </div>
+    <div class="field">
+      <label for="irp">③ 올해 IRP·DC 추가납입으로 넣은 돈</label>
+      <div class="inp"><input id="irp" type="number" inputmode="numeric" min="0" step="10" value="0"><span>만 원</span></div>
+      <span class="hint">회사가 넣어준 DC 돈은 빼고, 내가 직접 넣은 돈만.</span>
+    </div>
+    <div class="field">
+      <label for="tax">작년 결정세액 <span class="hint">(선택)</span></label>
+      <div class="inp"><input id="tax" type="number" inputmode="numeric" min="0" step="10" placeholder="모르면 비워두세요"><span>만 원</span></div>
+      <span class="hint">낼 세금보다 많이 돌려받진 못해서, 넣으면 더 정확해져요.</span>
+    </div>
+  </section>
+
+  <section class="result" aria-live="polite">
+    <div>
+      <div class="cap">올해 예상 환급액</div>
+      <div class="big" id="refund">0원</div>
+    </div>
+    <div>
+      <div class="bar"><i id="fill" style="width:0%"></i></div>
+      <div class="barlbl"><span id="used">0만 원 인정</span><span>한도 900만 원</span></div>
+    </div>
+    <div class="rows">
+      <div class="row"><span>남은 공제 한도</span><b id="left">0만 원</b></div>
+      <div class="row"><span>12월까지 다 채우면 추가로</span><b id="more">+0원</b></div>
+      <div class="row"><span>꽉 채웠을 때 최대</span><b id="max">0원</b></div>
+    </div>
+  </section>
+
+  <div class="note" id="tip"></div>
+  <div class="note warn" id="warn" hidden></div>
+
+  <p class="foot">지방소득세 포함 금액이에요. 결정세액, 다른 공제에 따라 실제 금액은 달라질 수 있어요. 마감은 12월 31일 입금분까지지만, 이체 한도나 앱 점검 변수 때문에 12월 중순 전에 끝내는 걸 추천해요.<br>
+  만든 사람 <a href="https://www.instagram.com/digging__beaver" target="_blank" rel="noopener">@digging__beaver</a></p>
+</div>
+
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  let rate=0.132;
+  const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+  const man=n=>Math.round(n).toLocaleString('ko-KR')+'만 원';
+  const num=el=>{const v=parseFloat(el.value);return isFinite(v)&&v>0?v:0};
+  function setRate(r){rate=r;$('low').setAttribute('aria-pressed',r===0.165);$('high').setAttribute('aria-pressed',r===0.132);calc()}
+  $('low').onclick=()=>setRate(0.165);$('high').onclick=()=>setRate(0.132);
+  function calc(){
+    const sav=num($('sav')),irp=num($('irp')),taxRaw=$('tax').value.trim(),tax=num($('tax'));
+    const savOk=Math.min(sav,600),eligible=Math.min(savOk+irp,900);
+    let refund=eligible*rate*10000;
+    const cap=taxRaw!==''?tax*1.1*10000:Infinity;
+    const capped=refund>cap; refund=Math.min(refund,cap);
+    const left=900-eligible, savRoom=Math.min(600-savOk,left);
+    const full=Math.min(900*rate*10000,cap);
+    $('refund').textContent=won(refund);
+    $('fill').style.width=(eligible/900*100)+'%';
+    $('used').textContent=man(eligible)+' 인정';
+    $('left').textContent=man(left);
+    $('more').textContent='+'+won(Math.max(full-refund,0));
+    $('max').textContent=won(full);
+    $('tip').textContent= left<=0 ? '올해 한도를 다 채웠어요. 더 넣어도 세액공제는 안 돼요.'
+      : savRoom>0 ? `남은 ${man(left)} 중 연금저축으로는 ${man(savRoom)}까지, 나머지는 IRP로 채우면 돼요.`
+      : `연금저축 한도(600만 원)는 다 찼어요. 남은 ${man(left)}은 IRP로 채워야 공제돼요.`;
+    const w=[];
+    if(sav>600) w.push(`<strong>연금저축 초과분 ${man(sav-600)}</strong>은 공제가 안 돼요. 그 돈은 IRP에 넣었어야 해요.`);
+    if(capped) w.push(`<strong>결정세액이 적어서</strong> 낼 세금만큼만 돌려받아요. 더 넣어도 환급은 늘지 않아요.`);
+    $('warn').innerHTML=w.join('<br>'); $('warn').hidden=!w.length;
+  }
+  ['sav','irp','tax'].forEach(id=>$(id).addEventListener('input',calc));
+  calc();
+})();
+</script>
+</body>
+</html>
