@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>연금 목표 라이트</title>
+<meta name="claude:search" content="몇 살부터 한 달에 얼마를 받고 싶은지 넣으면 지금부터 매달 얼마를 모으고 주식 ETF를 얼마나 공격적으로 담아야 하는지 알려 주는 간단한 노후 계산기. 원금을 지키며 매년 3.5%만 꺼내 쓰는 기금 방식 기준. 안정·균형·성장·적극 네 단계 비교, 연금저축·IRP·ISA 월급 배분, 민트색 결과 패널.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#ffffff;--ink:#0b0b0b;--mut:#5b5b5b;--line:#e3e3e3;--mint:#b8f5d0;--panel:#f5f5f5;--red:#c4321c;
+--c1:#0b0b0b;--c2:#2fbf71;--c3:#8fd9b0;--c4:#c9c9c9;--c5:#b8f5d0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+.pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:640px;margin:0 auto}
+h1,h2,h3{font-family:"Space Grotesk","Noto Sans KR",sans-serif;line-height:1.2;margin:0}
+h1{font-size:clamp(26px,6vw,38px)}
+h2{font-size:clamp(22px,5vw,30px)}
+p{margin:0 0 10px}
+.mut{color:var(--mut)}.sm{font-size:13px}
+.num{font-family:"Space Grotesk","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+header{padding-top:clamp(24px,5vw,48px);padding-bottom:20px}
+header p{margin-top:10px}
+.form{display:grid;gap:16px;padding-bottom:120px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.inp{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px}
+.inp:focus-within{border-color:var(--ink);outline:2px solid var(--mint)}
+.inp input{border:0;background:transparent;color:var(--ink);font:500 16px/1 "Space Grotesk","Noto Sans KR",sans-serif;width:100%;height:44px;outline:none}
+.inp span{font-size:13px;color:var(--mut);white-space:nowrap}
+.goal{border:1px solid var(--ink);border-radius:14px;padding:14px 16px;display:grid;gap:6px}
+.goal .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.goal .top b{font:700 28px/1 "Space Grotesk","Noto Sans KR",sans-serif}
+input[type=range]{width:100%;height:44px;accent-color:#2fbf71;background:transparent}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input[type=range]:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg)}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:5;background:linear-gradient(to top,var(--bg) 70%,transparent);padding-top:18px;padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
+.go{width:100%;min-height:56px;border-radius:28px;background:var(--ink);color:#fff;font:700 18px "Noto Sans KR",sans-serif;border:0}
+.field{background:var(--mint);padding-top:16px;padding-bottom:clamp(24px,5vw,40px)}
+.field .wrap{display:grid;gap:18px}
+.field.gap{margin-top:12px;padding-top:clamp(20px,5vw,32px)}
+.qh{font-size:19px}
+.back{border-color:var(--ink);background:transparent;justify-self:start;font-size:14px}
+.say{font-size:19px;font-weight:500;line-height:1.5}
+.big{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:clamp(48px,12vw,80px);line-height:1.05;letter-spacing:-.02em;display:block;margin:4px 0}
+.big small{font-size:.32em;font-weight:500;letter-spacing:0;margin-left:4px}
+.room{height:12px;background:rgba(11,11,11,.12);border-radius:6px;overflow:hidden;margin-top:6px}
+.room i{display:block;height:100%;background:var(--ink);border-radius:6px;transition:width .3s}
+.roomTxt{font-weight:700;margin-top:8px}
+.qh{font-weight:700;margin-bottom:8px}
+.stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.stages button{border-radius:12px;padding:8px 4px;min-height:66px;display:grid;gap:2px;place-content:center;background:transparent;line-height:1.25}
+.stages button b{font:700 15px "Space Grotesk","Noto Sans KR",sans-serif}
+.stages button span{font-size:12px}
+.stages button.on{background:var(--ink);color:var(--mint)}
+.stages button em{font-style:normal;font-size:11px;font-weight:700}
+@media(max-width:420px){.stages{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:var(--bg);border-radius:14px;padding:16px}
+.card h3{font-size:15px;margin-bottom:10px;font-family:"Noto Sans KR",sans-serif}
+.stack{display:flex;height:30px;border-radius:8px;overflow:hidden}
+.stack div{transition:flex .3s;min-width:0}
+.lg{display:grid;gap:6px;margin-top:12px;font-size:14px}
+.lg div{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.lg b{font:700 16px "Space Grotesk","Noto Sans KR",sans-serif}
+.lg small{font:400 13px "Space Grotesk","Noto Sans KR",sans-serif;color:var(--mut);margin-left:6px}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.split div{font-size:13px;color:var(--mut)}
+.split b{display:block;font:700 22px/1.15 "Space Grotesk","Noto Sans KR",sans-serif;color:var(--ink)}
+.split .tot{border-right:1px solid var(--line);padding-right:8px}
+.warn{color:var(--red);font-size:14px;font-weight:700;margin-top:10px}
+.alt{border-top:1px solid rgba(11,11,11,.25);padding-top:12px;display:grid;gap:6px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts button{background:transparent}
+.more{padding-top:24px}
+details{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+summary{cursor:pointer;min-height:52px;display:flex;align-items:center;font-weight:700;font-size:17px;list-style:none;gap:10px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";margin-left:auto;font:700 22px "Space Grotesk",sans-serif}
+details[open] summary::after{content:"−"}
+details>div{padding-bottom:18px}
+ul{margin:0;padding-left:1.2em}li{margin-bottom:6px}
+.seg{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mut);font-weight:500}
+td.r,th.r{text-align:right;font-family:"Space Grotesk","Noto Sans KR",sans-serif;white-space:nowrap}
+@media(max-width:640px){
+ table.st,table.st tbody,table.st tr,table.st td{display:block;width:100%}
+ table.st thead{display:none}
+ table.st tr{padding:8px 0;border-bottom:1px solid var(--line)}
+ table.st td{border:0;padding:2px 0;display:flex;justify-content:space-between;gap:12px;text-align:right}
+ table.st td::before{content:attr(data-label);color:var(--mut);font-size:13px;text-align:left}
+}
+footer{font-size:13px;color:var(--mut);padding-top:24px;padding-bottom:40px}
+</style>
+</head>
+<body>
+<div id="p1">
+<header class="pad"><div class="wrap">
+<p class="mut sm" style="margin:0 0 6px">노후 계산기 · 라이트</p>
+<h1>몇 살부터, 한 달에 얼마 받고 싶어요?</h1>
+<p class="mut">목표를 정하면 지금부터 매달 얼마를 모으고, 주식을 얼마나 담아야 하는지 보여 드려요. 원금은 그대로 두고 해마다 3.5%만 꺼내 쓰는 기금 방식 기준이에요.</p>
+</div></header>
+<section class="pad" aria-label="입력"><div class="wrap form">
+ <div class="goal">
+  <div class="top"><span>받고 싶은 월 금액 <span class="sm mut">(지금 돈 가치)</span></span><b class="num" id="vTarget"></b></div>
+  <input type="range" id="target" min="50" max="1000" step="10" aria-label="받고 싶은 월 금액">
+ </div>
+ <div class="goal">
+  <div class="top"><span>받기 시작할 나이</span><b class="num" id="vRetire"></b></div>
+  <input type="range" id="retire" min="40" max="75" step="1" aria-label="받기 시작할 나이">
+ </div>
+ <div class="grid">
+  <label>지금 나이<div class="inp"><input id="age" type="number" inputmode="numeric" min="18" max="70"><span>세</span></div></label>
+  <span></span>
+  <label>월급 실수령<div class="inp"><input id="income" type="number" inputmode="numeric" min="0"><span>만원</span></div></label>
+  <label>필수 지출<div class="inp"><input id="essential" type="number" inputmode="numeric" min="0"><span>만원/월</span></div></label>
+  <label>연금 계좌<span class="sm">연금저축·IRP·퇴직금</span><div class="inp"><input id="pen" type="number" inputmode="numeric" min="0"><span>만원</span></div></label>
+  <label>그 외 모은 돈<span class="sm">현금·예금·주식</span><div class="inp"><input id="other" type="number" inputmode="numeric" min="0"><span>만원</span></div></label>
+ </div>
+ <p class="sm mut" style="margin:0">입력한 숫자는 이 브라우저에만 저장되고 어디에도 보내지 않아요.</p>
+ <p class="sm mut" style="margin:0">투자 권유가 아니에요. 수익률은 가정이고 세금 떼기 전 숫자예요.</p>
+</div></section>
+<div class="dock pad"><div class="wrap"><button type="button" class="go" id="go"></button></div></div>
+</div>
+
+<div id="p2" hidden>
+<section class="field pad" aria-live="polite" aria-label="결과"><div class="wrap">
+ <button type="button" class="back" id="back">← 정보 다시 입력</button>
+ <h2 id="title"></h2>
+ <div class="say" id="say"></div>
+ <div>
+  <div class="room" aria-hidden="true"><i id="roomBar"></i></div>
+  <div class="roomTxt" id="roomTxt"></div>
+ </div>
+</div></section>
+<section class="field pad gap" aria-label="투자 단계"><div class="wrap">
+ <div>
+  <div class="qh">얼마나 공격적으로 투자할까요?</div>
+  <div class="stages" id="stages"></div>
+ </div>
+ <div class="card">
+  <h3 id="mixTitle"></h3>
+  <div class="stack" id="mixBar"></div>
+  <div class="lg" id="mixLg"></div>
+  <p class="sm mut" id="mixNote" style="margin:10px 0 0"></p>
+ </div>
+ <div class="card">
+  <h3>월급은 이렇게 나눠요</h3>
+  <div class="stack" id="payBar"></div>
+  <div class="lg" id="payLg"></div>
+  <div class="warn" id="payWarn" hidden></div>
+ </div>
+ <div class="card">
+  <h3 id="outTitle"></h3>
+  <div class="split">
+   <div class="tot">총<b class="num" id="outTot"></b></div>
+   <div>연금 계좌<b class="num" id="outPen"></b></div>
+   <div>그 외 투자<b class="num" id="outOth"></b></div>
+  </div>
+  <p class="sm mut" id="outNote" style="margin:10px 0 0"></p>
+ </div>
+ <div class="alt" id="alt" hidden></div>
+</div></section>
+<section class="pad more" aria-label="자세히"><div class="wrap">
+ <details>
+  <summary>자세히 보기</summary>
+  <div>
+   <p style="font-weight:700;margin-bottom:0">은퇴 후 해마다 꺼내 쓰는 비율</p>
+   <div class="seg" role="group" aria-label="꺼내 쓰는 비율">
+    <button type="button" data-rate="3.5">원금 지키기 3.5%</button>
+    <button type="button" data-rate="4">조금 더 쓰기 4%</button>
+   </div>
+   <p class="sm mut">3.5%는 배당·이자·월세만이 아니라 전체 수익(일부 매도 포함)에서 꺼내 쓰는 비율이에요. 큰 기금들이 쓰는 방식으로, 물가가 올라도 원금의 실질 가치가 대체로 유지돼요. 4%는 더 적은 돈으로 은퇴할 수 있지만 30년쯤 지나면 원금이 줄어들 수 있어요. 어느 쪽이든 은퇴 후에도 주식을 60% 안팎 들고 있어야 이 비율이 버텨요.</p>
+   <h3 style="margin:16px 0 6px;font-size:16px">단계별로 비교하면</h3>
+   <table class="st"><thead><tr><th>단계</th><th>구성</th><th class="r">가정 수익</th><th class="r">필요 월 저축</th><th>흔들림</th></tr></thead><tbody id="stTbl"></tbody></table>
+   <h3 style="margin:16px 0 6px;font-size:16px">계산에 쓴 가정</h3>
+   <ul class="sm">
+    <li>수익률은 세금·수수료 떼기 전, 물가 반영 전 숫자예요. 과거 평균을 참고한 가정일 뿐 앞으로를 약속하지 않아요.</li>
+    <li>물가 연 2.5%. 목표 금액은 지금 돈 가치로 넣고, 은퇴 때 금액은 물가만큼 키워서 계산해요. 매달 모으는 돈도 해마다 2.5%씩 늘린다고 봤어요.</li>
+    <li>필요한 자산 = 은퇴 때 연간 생활비 ÷ 꺼내 쓰는 비율.</li>
+    <li>국민연금은 넣지 않았어요. 여기 나온 건 내 돈으로 만드는 몫이라, 국민연금은 그 위에 더해진다고 보면 돼요.</li>
+    <li>집·부동산, 월세 수입은 넣지 않았어요.</li>
+    <li>모으는 돈은 연금저축·IRP(월 75만원, 연 900만원까지) → ISA(연 2,000만원까지) → 일반 계좌 순서로 넣어요. 연금 계좌는 55세부터 연금으로 받을 수 있어요.</li>
+    <li>액티브 ETF는 지수 ETF보다 수익을 더 높게 잡지 않았어요. 더 많이 오를 수도, 더 많이 떨어질 수도 있고 보수가 더 비싸요.</li>
+   </ul>
+   <h3 style="margin:16px 0 6px;font-size:16px">세금 이야기 (현행 기준)</h3>
+   <ul class="sm">
+    <li>연금저축·IRP: 연 900만원까지 세액공제 13.2%(총급여 5,500만원 이하 16.5%). 55세 이후 연금으로 받으면 3.3~5.5% 연금소득세.</li>
+    <li>ISA: 연 2,000만원, 총 1억원까지. 3년 뒤 수익 200만원(서민형 400만원)까지 비과세, 넘는 부분은 9.9%.</li>
+    <li>2026년 세제개편안(ISA 한도·새 ISA 등)은 아직 정부안이라 계산에 넣지 않았어요.</li>
+   </ul>
+  </div>
+ </details>
+</div></section>
+<footer class="pad"><div class="wrap">
+<p>투자 권유가 아니에요. 수익률은 가정이고, 세금·수수료 떼기 전 숫자예요. 실제 결과는 시장과 개인 상황에 따라 크게 달라질 수 있어요.</p>
+<p>세법은 2026년 12월 현행 기준이고 바뀔 수 있어요. 큰 결정 전에는 금융기관이나 세무 전문가와 확인하세요.</p>
+<button type="button" id="reset" style="margin-top:6px">예시로 되돌리기</button>
+</div></footer>
+</div>
+<script>{
+const STAGES=[
+ {k:'safe',n:'안정',r:4.5,mix:[['지수 ETF',30],['채권·예금',65],['현금',5]],drop:15},
+ {k:'bal',n:'균형',r:5.5,mix:[['지수 ETF',60],['채권·예금',35],['현금',5]],drop:30},
+ {k:'grow',n:'성장',r:6.5,mix:[['지수 ETF',85],['채권·예금',15]],drop:43},
+ {k:'act',n:'적극',r:7,mix:[['지수 ETF',70],['액티브 ETF',30]],drop:55}
+];
+// project balances with monthly saving M (first year, grows with inflation yearly)
+function grow(p,r,M){
+  const mr=Math.pow(1+r/100,1/12)-1, inf=p.inf/100, n=(p.retire-p.age)*12;
+  let pen=p.pen, oth=p.other, put=0, penY=0;
+  for(let m=0;m<n;m++){
+    if(m%12===0)penY=0;
+    const g=Math.pow(1+inf,Math.floor(m/12)), s=M*g;
+    const toPen=Math.max(0,Math.min(s,75*g,900-penY)); penY+=toPen;
+    pen+=toPen; oth+=s-toPen; put+=s;
+    pen*=1+mr; oth*=1+mr;
+  }
+  return {pen,oth,tot:pen+oth,put};
+}
+function need(p){return p.target*Math.pow(1+p.inf/100,p.retire-p.age)*12/(p.rate/100);}
+function reqM(p,r){
+  const N=need(p);
+  if(grow(p,r,0).tot>=N)return 0;
+  let lo=0,hi=1;while(grow(p,r,hi).tot<N&&hi<1e6)hi*=2;
+  for(let i=0;i<40;i++){const m=(lo+hi)/2;if(grow(p,r,m).tot>=N)hi=m;else lo=m;}
+  return hi;
+}
+function plan(p){
+  const cap=Math.max(0,p.income-p.essential);
+  const rows=STAGES.map(s=>({...s,M:reqM(p,s.r)}));
+  let rec=rows.findIndex(x=>x.M<=cap+1e-9);
+  const ok=rec>=0; if(!ok)rec=3;
+  // alternatives when not ok
+  let laterAge=null, maxTarget=null;
+  if(!ok){
+    for(let a=p.retire+1;a<=80;a++){if(reqM({...p,retire:a},7)<=cap){laterAge=a;break;}}
+    const g=grow(p,7,cap).tot, d=Math.pow(1+p.inf/100,p.retire-p.age);
+    maxTarget=g*(p.rate/100)/12/d;
+  }
+  return {cap,rows,rec,ok,laterAge,maxTarget,N:need(p)};
+}
+function detail(p,stage,M){
+  const g=grow(p,stage.r,M), d=Math.pow(1+p.inf/100,p.retire-p.age);
+  const k=p.rate/100/12/d;
+  const s=M, pen=Math.min(s,75), isa=Math.min(s-pen,2000/12), gen=s-pen-isa;
+  return {g,penM:g.pen*k,othM:g.oth*k,totM:g.tot*k,start:p.pen+p.other,put:g.put,gain:g.tot-(p.pen+p.other)-g.put,
+    pay:{pen,isa,gen,free:p.income-p.essential-s}};
+}
+const D={age:33,income:350,essential:200,pen:1000,other:2000,target:250,retire:60,rate:3.5,inf:2.5,sel:null};
+const KEY='pensionLite.v1';
+let S={...D};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)S={...D,...s};}catch(e){}
+const $=id=>document.getElementById(id);
+const won=v=>{v=Math.round(v);if(Math.abs(v)>=10000){const e=v/10000;return (e>=10?e.toFixed(0):e.toFixed(1)).replace(/\.0$/,'')+'억원';}return v.toLocaleString('ko-KR')+'만원';};
+const MIXCOL={'지수 ETF':'var(--c1)','액티브 ETF':'var(--c2)','채권·예금':'var(--c3)','현금':'var(--c4)'};
+const SWING=['낮음','보통','큼','가장 큼'];
+const NOTE={safe:'지수 ETF는 국내외 대표지수를 따라가는 ETF, 채권은 채권 ETF나 예금이에요.',bal:'주식 절반 남짓, 나머지는 채권으로 흔들림을 줄여요.',grow:'주식 비중이 높아 떨어질 땐 크게 떨어지지만, 오래 두면 더 불어난다고 가정해요.',act:'지수 ETF 위에 테마·성장주 같은 액티브 ETF를 30% 얹어요. 이 계산에선 수익을 더 높게 잡지 않았고, 흔들림과 보수가 커요.'};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function readInputs(){
+ for(const k of ['age','income','essential','pen','other']){const v=parseFloat($(k).value);S[k]=isFinite(v)&&v>=0?v:0;}
+ S.age=Math.min(70,Math.max(18,Math.round(S.age||18)));
+}
+function syncInputs(){
+ for(const k of ['age','income','essential','pen','other'])$(k).value=S[k];
+ fixRetire();$('target').value=S.target;
+}
+function fixRetire(){const r=$('retire');r.min=Math.min(75,S.age+5);if(S.retire<+r.min)S.retire=+r.min;if(S.retire>75)S.retire=75;r.value=S.retire;}
+const pct=(v,t)=>t>0?Math.round(v/t*100):0;
+function stackHTML(parts){const t=parts.reduce((a,p)=>a+Math.max(0,p[1]),0)||1;return parts.map(p=>`<div style="flex:${Math.max(0,p[1])/t};background:${p[2]}" title="${p[0]}"></div>`).join('');}
+function lgHTML(parts){return parts.filter(p=>p[1]>0.05).map(p=>`<div><span><i class="sw" style="background:${p[2]}"></i>${p[0]}</span><span><b>${p[3]}%</b>${p[4]!=null?`<small>${won(p[4])}</small>`:''}</span></div>`).join('');}
+function render(){
+ const p={age:S.age,income:S.income,essential:S.essential,pen:S.pen,other:S.other,target:S.target,retire:S.retire,rate:S.rate,inf:S.inf};
+ const yrs=S.retire-S.age;
+ $('vTarget').textContent=won(S.target);$('vRetire').textContent=S.retire+'세';
+ $('go').textContent=`${yrs}년 뒤 확인하기`;
+ document.querySelectorAll('[data-rate]').forEach(b=>b.classList.toggle('on',+b.dataset.rate===S.rate));
+ const pl=plan(p);
+ let si=S.sel!=null?STAGES.findIndex(s=>s.k===S.sel):-1; if(si<0)si=pl.rec;
+ const st=pl.rows[si], M=st.M, cap=Math.max(0,pl.cap);
+ const fits=M<=cap+1e-9, inv=Math.min(M,cap);
+ $('title').textContent=`${S.retire}세부터 월 ${won(S.target)} 받기 위한 월급 포트폴리오`;
+ if(M<0.5)$('say').innerHTML=`지금 모은 돈만 <b>${st.n}형</b> 포트폴리오로 굴려도 돼요. 매달 더 모으지 않아도 괜찮아요.`;
+ else $('say').innerHTML=`매달 월급에서 <span class="big num">${Math.round(inv).toLocaleString('ko-KR')}<small>만원을</small></span><b>${st.n}형</b> 포트폴리오로 굴려요`;
+ const ip=pct(inv,S.income);
+ $('roomBar').style.width=Math.min(100,ip)+'%';
+ $('roomTxt').textContent=S.income>0?`월급에서 ${ip}%를 미래의 나를 위해 투자해요`:'월급을 넣으면 계산해 드려요';
+ $('stages').innerHTML=pl.rows.map((r,i)=>`<button type="button" data-i="${i}" class="${i===si?'on':''}" aria-pressed="${i===si}"><b>${r.n}</b><span>연 ${r.r}% 수익률 가정</span></button>`).join('');
+ $('mixTitle').textContent=`${st.n}형 구성`;
+ const mp=st.mix.map(m=>[m[0],m[1],MIXCOL[m[0]],m[1],inv>0.5?inv*m[1]/100:null]);
+ $('mixBar').innerHTML=stackHTML(mp);$('mixLg').innerHTML=lgHTML(mp);$('mixNote').textContent=NOTE[st.k];
+ const d=detail(p,st,inv);
+ const ess=Math.min(S.essential,S.income);
+ const pay=[['필수 지출',ess,'var(--c4)'],['연금저축·IRP',d.pay.pen,'var(--c1)'],['ISA',d.pay.isa,'var(--c2)'],['일반 계좌',d.pay.gen,'var(--c3)'],['자유롭게 쓰는 돈',Math.max(0,S.income-ess-inv),'var(--c5)']].map(x=>[...x,pct(x[1],S.income),x[1]]);
+ $('payBar').innerHTML=stackHTML(pay);$('payLg').innerHTML=lgHTML(pay);
+ const pw=$('payWarn');if(!fits){pw.textContent=`목표까지 월 ${won(M-cap)}이 더 필요해요.`;pw.hidden=false;}else pw.hidden=true;
+ $('outTitle').textContent=`${S.retire}세부터 받는 돈 (지금 돈 가치, 월)`;
+ $('outTot').textContent=won(d.totM);$('outPen').textContent=won(d.penM);$('outOth').textContent=won(d.othM);
+ let note=`그때 모인 자산 약 ${won(d.g.tot)}(미래 돈)에서 해마다 ${S.rate}%씩 꺼내 쓰는 금액이에요. 국민연금은 이 위에 더해져요.`;
+ if(S.retire<55&&d.penM>0)note+=` 연금 계좌는 55세부터 연금으로 받을 수 있어서, 그 전엔 그 외 투자에서 먼저 써야 해요.`;
+ $('outNote').textContent=note;
+ const alt=$('alt');
+ if(!pl.ok){const short=pl.rows[3].M-cap;const parts=[`<b>적극형으로도 월 ${won(short)}이 모자라요. 이렇게 맞출 수 있어요.</b>`];
+  parts.push(pl.laterAge?`<div>· 받기 시작을 <b>${pl.laterAge}세</b>로 늦추면 지금 모을 수 있는 돈으로 돼요.</div>`:'<div>· 75세까지 늦춰도 지금 모을 수 있는 돈으론 부족해요.</div>');
+  parts.push(`<div>· ${S.retire}세 그대로라면 받을 수 있는 금액은 월 <b>${won(pl.maxTarget)}</b> 정도예요.</div>`);
+  parts.push(`<div>· 아니면 필수 지출을 줄이거나 수입을 늘려 매달 <b>${won(short)}</b>을 더 모아야 해요.</div>`);
+  alt.innerHTML=parts.join('');alt.hidden=false;}else alt.hidden=true;
+ $('stTbl').innerHTML=pl.rows.map((r,i)=>`<tr><td data-label="단계"><b>${r.n}</b></td><td data-label="구성">${r.mix.map(m=>m[0]+' '+m[1]).join(' / ')}</td><td class="r" data-label="가정 수익">${r.r}%</td><td class="r" data-label="필요 월 저축">${won(r.M)}</td><td data-label="흔들림">${SWING[i]}</td></tr>`).join('');
+ render.last={st,M,inv,d,pl};
+ save();
+}
+function show(n){$('p1').hidden=n!==1;$('p2').hidden=n!==2;try{window.scrollTo(0,0);}catch(e){}}
+document.querySelectorAll('#p1 input[type=number]').forEach(el=>el.addEventListener('input',()=>{readInputs();fixRetire();S.sel=null;render();}));
+$('target').addEventListener('input',e=>{S.target=+e.target.value;S.sel=null;render();});
+$('retire').addEventListener('input',e=>{S.retire=+e.target.value;S.sel=null;render();});
+$('go').addEventListener('click',()=>{render();show(2);});
+$('back').addEventListener('click',()=>show(1));
+$('stages').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;S.sel=STAGES[+b.dataset.i].k;render();});
+document.querySelectorAll('[data-rate]').forEach(b=>b.addEventListener('click',()=>{S.rate=+b.dataset.rate;render();}));
+$('reset').addEventListener('click',()=>{S={...D};syncInputs();render();show(1);});
+syncInputs();render();show(1);
+}</script>
+</body></html>
